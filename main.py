@@ -66,6 +66,10 @@ LIVE_TEMPLATES_PRE = {
     )
 }
 
+LIVE_TEMPLATES_PRE["BINARIAS_TARDE"] = LIVE_TEMPLATES_PRE["BINARIAS"].replace(
+    "🌙 Buenas noches familia", "☀️ Buenas tardes familia"
+)
+
 LIVE_TEMPLATES_NOW = {
     "FOREX": (
         "🏌🏻🏌🏻 YA ESTAMOS EN VIVO 🔴\n\n"
@@ -97,7 +101,7 @@ LIVE_TEMPLATES_NOW = {
 LIVE_SCHEDULE = [
     {
         "active": True,
-        "days": "mon-thu",
+        "days": "mon,wed",
         "hour": 10,
         "minute": 0,
         "type": "FOREX",
@@ -132,6 +136,15 @@ LIVE_SCHEDULE = [
     },
     {
         "active": True,
+        "days": "mon,tue,wed,thu",
+        "hour": 15,
+        "minute": 0,
+        "type": "BINARIAS",
+        "horas": ("3:00 PM", "4:00 PM", "2:00 PM", "1:00 PM"),
+        "link": "https://minedacademy.com/academy/Trading_Pro/Binarias/Canal/78/219/Elliam_Herrera"
+    },
+    {
+        "active": True,
         "days": "fri",
         "hour": 15,
         "minute": 0,
@@ -152,6 +165,33 @@ LIVE_SCHEDULE = [
 # 2. CONFIGURACIÓN CENTRALIZADA DE PUBLICACIONES PROMOCIONALES AUTOMÁTICAS
 # ==============================================================================
 PROMO_CONFIG = {
+    "RECORDATORIO_HORARIOS": {
+        "active": True,
+        "days": None,
+        "hour": 13,
+        "minute": 0,
+        "day_of_month": None,
+        "text": (
+            "☀️ Buenas tardes familia\n\n"
+            "Recuerden que tengo nuevos horarios, espero verte 🏌🏻🏌🏻\n\n"
+            "🆕 NUEVOS HORARIOS\n"
+            "🎯 Opciones Binarias\n"
+            "Lunes, martes, miércoles y jueves: 3:00 PM\n\n"
+            "✅ LOS HORARIOS DE SIEMPRE SIGUEN IGUAL\n"
+            "📈 Forex (CFD)\n"
+            "Lunes y miércoles: 10:00 AM\n\n"
+            "🎯 Opciones Binarias\n"
+            "Domingo: 8:00 PM\n"
+            "Lunes y martes: 9:00 PM\n"
+            "Miércoles: 8:00 PM\n\n"
+            "📚 Sesión Educativa\n"
+            "Viernes: 3:00 PM\n\n"
+            "🪙 Cripto Binarias\n"
+            "Sábado: 3:00 PM\n\n"
+            "(Todos en hora RD 🇩🇴)"
+        ),
+        "hasta": "2027-01-23"
+    },
     "PROMO_BINARIAS": {
         "active": True,
         "days": "mon,wed,fri,sun",
@@ -288,7 +328,8 @@ async def enviar_aviso_sesion(app, job_data):
     else:
         if tipo_session == "BINARIAS":
             h_do, h_ar, h_pe, h_gt = job_data["horas"]
-            mensaje = LIVE_TEMPLATES_PRE["BINARIAS"].format(hora_do=h_do, hora_ar=h_ar, hora_pe=h_pe, hora_gt=h_gt, link=link)
+            clave = "BINARIAS_TARDE" if job_data["hour"] < 18 else "BINARIAS"
+            mensaje = LIVE_TEMPLATES_PRE[clave].format(hora_do=h_do, hora_ar=h_ar, hora_pe=h_pe, hora_gt=h_gt, link=link)
         elif tipo_session == "FOREX":
             mensaje = LIVE_TEMPLATES_PRE["FOREX"].format(link=link)
         else:
@@ -304,6 +345,12 @@ async def enviar_aviso_sesion(app, job_data):
 async def enviar_promocion(app, job_data):
     mensaje = job_data["text"]
     promo_key = job_data["key"]
+
+    # Publicaciones temporales: dejan de salir después de la fecha "hasta"
+    hasta = job_data.get("hasta")
+    if hasta and datetime.now(TIMEZONE).date() > datetime.strptime(hasta, "%Y-%m-%d").date():
+        logging.info(f"Promoción ({promo_key}) ya terminó su periodo (hasta {hasta}); no se envía.")
+        return
     
     try:
         await app.bot.send_message(chat_id=CHANNEL_ID, text=mensaje)
@@ -372,7 +419,7 @@ async def post_init(application):
         if not item.get("active", True):
             continue
 
-        job_data = {"key": key, "text": item["text"]}
+        job_data = {"key": key, "text": item["text"], "hasta": item.get("hasta")}
         cron_kwargs = {
             "hour": item["hour"],
             "minute": item["minute"],
