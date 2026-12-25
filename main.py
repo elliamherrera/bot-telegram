@@ -149,6 +149,7 @@ LIVE_SCHEDULE = [
         "hour": 15,
         "minute": 0,
         "type": "EDUCATIVA",
+        "omitir_fechas": ["2026-12-25"],
         "link": "https://minedacademy.com/academy/Trading_Pro/Forex/Canal/79/220/Elliam_Herrera"
     },
     {
@@ -326,6 +327,10 @@ PROMO_CONFIG = {
 # ==============================================================================
 async def enviar_aviso_sesion(app, job_data):
     tipo_session = job_data["type"]
+    hoy = datetime.now(TIMEZONE).date().isoformat()
+    if hoy in job_data.get("omitir_fechas", []):
+        logging.info(f"Aviso de sesión {tipo_session} omitido por fecha ({hoy}).")
+        return
     es_en_vivo = job_data.get("is_now", False)
     link = job_data.get("link", "")
     
